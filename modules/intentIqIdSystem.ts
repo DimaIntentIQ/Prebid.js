@@ -770,6 +770,9 @@ export const intentIqIdSubmodule = {
       storeData(PARTNER_DATA_KEY, JSON.stringify(partnerData), allowedStorage, firstPartyData);
     };
 
+    // The user ID callback takes the eids array, not the { eids } wrapper; undefined keeps the id already served.
+    const getCachedEids = () => runtimeEids?.eids?.length ? runtimeEids.eids : undefined;
+
     const resp = function (callback: (value: any) => void) {
       const callbacks = {
         success: (response: any) => {
@@ -785,7 +788,7 @@ export const intentIqIdSubmodule = {
               respJson.data = partnerData.data = runtimeEids = { eids: [] };
               storeFirstPartyData();
               firePartnerCallback();
-              callback(runtimeEids);
+              callback([]);
             };
             if (callbackTimeoutID) clearTimeout(callbackTimeoutID);
             if ('cttl' in respJson) {
@@ -813,7 +816,7 @@ export const intentIqIdSubmodule = {
                 storeData(FIRST_PARTY_KEY_FINAL, JSON.stringify(firstPartyData), allowedStorage, firstPartyData);
                 storeData(PARTNER_DATA_KEY, JSON.stringify(partnerData), allowedStorage, firstPartyData);
                 firePartnerCallback();
-                callback(runtimeEids);
+                callback([]);
                 return;
               }
             }
@@ -874,13 +877,13 @@ export const intentIqIdSubmodule = {
               const encryptedData = encryptData(JSON.stringify(respJson.data));
               partnerData.data = encryptedData;
             } else {
-              callback(runtimeEids);
+              callback(getCachedEids());
               firePartnerCallback();
             }
             updateCountersAndStore(runtimeEids, allowedStorage, partnerData);
             storeFirstPartyData();
           } else {
-            callback(runtimeEids);
+            callback(getCachedEids());
             firePartnerCallback();
           }
         },
@@ -893,7 +896,7 @@ export const intentIqIdSubmodule = {
           logError(MODULE_NAME + ': ID fetch encountered an error', error);
           failCount++;
           updateCountersAndStore(runtimeEids, allowedStorage, partnerData);
-          callback(runtimeEids);
+          callback(getCachedEids());
         }
       };
 
