@@ -23,6 +23,7 @@ import { getGlobal } from '../../../src/prebidGlobal.js';
 import { registerActivityControl } from '../../../src/activities/rules.js';
 import { ACTIVITY_TRANSMIT_EIDS } from '../../../src/activities/activities.js';
 import { ACTIVITY_PARAM_COMPONENT_NAME } from '../../../src/activities/params.js';
+import { createEidsArray } from '../../../modules/userId/eids.js';
 
 const partner = 10;
 const pai = '11';
@@ -544,7 +545,7 @@ describe('IntentIQ tests', function () {
       JSON.stringify({ pid: 'test_pid', data: 'test_personid', ls: false })
     );
     expect(callBackSpy.calledOnce).to.be.true;
-    expect(callBackSpy.args[0][0]).to.deep.equal({ eids: [] });
+    expect(callBackSpy.args[0][0]).to.deep.equal([]);
   });
 
   it('send addition parameters if were found in localstorage', async function () {
@@ -564,6 +565,86 @@ describe('IntentIQ tests', function () {
     );
     expect(callBackSpy.calledOnce).to.be.true;
     expect(callBackSpy.args[0][0]).to.deep.equal([testResponseWithValues.data]);
+  });
+
+  describe('callback value when the VR answer has no eids', function () {
+    const cachedEids = [{ source: 'intentiq.com', uids: [{ id: 'cached-iiq-id', atype: 1 }] }];
+    const toEids = (value) => createEidsArray(
+      { intentIqId: value },
+      new Map([['intentIqId', intentIqIdSubmodule.eids.intentIqId]])
+    );
+
+    // cache is due for refresh: VR is called while the cached eids are served
+    const setDueCache = () => {
+      localStorage.setItem('_iiq_fdata_' + partner, JSON.stringify({
+        date: Date.now() - 10000,
+        cttl: 1000,
+        data: encryptData(JSON.stringify({ eids: cachedEids }))
+      }));
+    };
+
+    async function callWithCache() {
+      setDueCache();
+      const result = intentIqIdSubmodule.getId(defaultConfigParams);
+      expect(result.id).to.deep.equal(cachedEids);
+      const callBackSpy = sinon.spy();
+      result.callback(callBackSpy);
+      await waitForClientHints();
+      expect(server.requests.length).to.equal(1);
+      return callBackSpy;
+    }
+
+    function expectCachedEidsKept(callBackSpy) {
+      expect(callBackSpy.calledOnce).to.be.true;
+      const value = callBackSpy.args[0][0];
+      expect(value).to.deep.equal(cachedEids);
+      expect(toEids(value).map(eid => eid.source)).to.include('intentiq.com');
+    }
+
+    it('passes the cached eids array on a network error', async function () {
+      const callBackSpy = await callWithCache();
+      server.requests[0].error();
+      expectCachedEidsKept(callBackSpy);
+    });
+
+    it('passes the cached eids array on an HTTP error', async function () {
+      const callBackSpy = await callWithCache();
+      server.requests[0].respond(500, responseHeader, '<html>error</html>');
+      expectCachedEidsKept(callBackSpy);
+    });
+
+    it('passes the cached eids array on a non-JSON answer', async function () {
+      const callBackSpy = await callWithCache();
+      server.requests[0].respond(200, responseHeader, 'not json');
+      expectCachedEidsKept(callBackSpy);
+    });
+
+    it('passes the cached eids array on a JSON answer without data.eids', async function () {
+      const callBackSpy = await callWithCache();
+      server.requests[0].respond(200, responseHeader, JSON.stringify({ tc: 20 }));
+      expectCachedEidsKept(callBackSpy);
+    });
+
+    it('passes undefined on a network error when nothing is cached', async function () {
+      const callBackSpy = sinon.spy();
+      intentIqIdSubmodule.getId(defaultConfigParams).callback(callBackSpy);
+      await waitForClientHints();
+      server.requests[0].error();
+      expect(callBackSpy.calledOnce).to.be.true;
+      expect(callBackSpy.args[0][0]).to.be.undefined;
+    });
+
+    it('passes an empty array, not the cache, when the answer is ls=false', async function () {
+      const callBackSpy = await callWithCache();
+      server.requests[0].respond(200, responseHeader, JSON.stringify({ ls: false, tc: 20 }));
+      expect(callBackSpy.args[0][0]).to.deep.equal([]);
+    });
+
+    it('passes an empty array, not the cache, when the user opted out', async function () {
+      const callBackSpy = await callWithCache();
+      server.requests[0].respond(200, responseHeader, JSON.stringify({ isOptedOut: true, tc: 41 }));
+      expect(callBackSpy.args[0][0]).to.deep.equal([]);
+    });
   });
 
   describe('wsrvcll (was server called) flag', function () {
@@ -1418,9 +1499,7 @@ describe('IntentIQ tests', function () {
       expect(lsFirstPartyData).to.not.have.property('abTestUuid');
 
       expect(callBackSpy.calledOnce).to.be.true;
-      // Get the parameter with which the callback was called
-      const callbackArgument = callBackSpy.args[0][0]; // The first argument from the callback call (runtimeEids)
-      expect(callbackArgument).to.deep.equal({ eids: [] }); // Ensure that runtimeEids was updated to { eids: [] }
+      expect(callBackSpy.args[0][0]).to.deep.equal([]);
     });
 
     it('should include tcfv (TCF API version) in the server request when window.__tcfapi is present and GDPR applies', async function () {
