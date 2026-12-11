@@ -645,6 +645,61 @@ describe('IntentIQ tests', function () {
       server.requests[0].respond(200, responseHeader, JSON.stringify({ isOptedOut: true, tc: 41 }));
       expect(callBackSpy.args[0][0]).to.deep.equal([]);
     });
+
+    describe('when getId runs again before an opt-out is answered', function () {
+      let refreshUserIds;
+      let originalRefresh;
+
+      beforeEach(function () {
+        originalRefresh = getGlobal().refreshUserIds;
+        refreshUserIds = sinon.stub();
+        getGlobal().refreshUserIds = refreshUserIds;
+      });
+
+      afterEach(function () {
+        getGlobal().refreshUserIds = originalRefresh;
+      });
+
+      async function twoOverlappingCalls() {
+        setDueCache();
+        const first = intentIqIdSubmodule.getId(defaultConfigParams);
+        const second = intentIqIdSubmodule.getId(defaultConfigParams);
+        expect(second.id).to.deep.equal(cachedEids);
+        const firstSpy = sinon.spy();
+        const secondSpy = sinon.spy();
+        first.callback(firstSpy);
+        second.callback(secondSpy);
+        await waitForClientHints();
+        expect(server.requests.length).to.equal(2);
+        return { firstSpy, secondSpy };
+      }
+
+      it('refreshes intentIqId when the opted-out getId was superseded', async function () {
+        await twoOverlappingCalls();
+        server.requests[0].respond(200, responseHeader, JSON.stringify({ isOptedOut: true, tc: 5 }));
+        expect(refreshUserIds.calledOnceWith({ submoduleNames: ['intentIqId'] })).to.be.true;
+      });
+
+      it('does not refresh when the opted-out getId is the latest one', async function () {
+        const callBackSpy = await callWithCache();
+        server.requests[0].respond(200, responseHeader, JSON.stringify({ isOptedOut: true, tc: 5 }));
+        expect(callBackSpy.args[0][0]).to.deep.equal([]);
+        expect(refreshUserIds.called).to.be.false;
+      });
+
+      [
+        ['a network error', (req) => req.error()],
+        ['an answer without eids', (req) => req.respond(200, responseHeader, JSON.stringify({ tc: 20 }))]
+      ].forEach(([what, answer]) => {
+        it(`passes an empty array, not the cache, on ${what} after the other call opted out`, async function () {
+          const { secondSpy } = await twoOverlappingCalls();
+          server.requests[0].respond(200, responseHeader, JSON.stringify({ isOptedOut: true, tc: 5 }));
+          answer(server.requests[1]);
+          expect(secondSpy.calledOnce).to.be.true;
+          expect(secondSpy.args[0][0]).to.deep.equal([]);
+        });
+      });
+    });
   });
 
   describe('wsrvcll (was server called) flag', function () {
