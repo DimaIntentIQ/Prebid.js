@@ -227,6 +227,7 @@ let PARTNER_DATA_KEY: string = '';
 let callCount = 0;
 let failCount = 0;
 let noDataCount = 0;
+let getIdInvocation = 0;
 
 export let firstPartyData: any;
 let partnerData: any;
@@ -521,6 +522,7 @@ export const intentIqIdSubmodule = {
 
   getId(config: UserIdConfig<IntentIqIdSystemModuleName>) {
     const configParams: Partial<IntentIqIdSystemParams> = config?.params ?? {};
+    const invocation = ++getIdInvocation;
 
     const firePartnerCallback = (): void => {
       if (configParams.callback && !callbackFired) {
@@ -771,7 +773,11 @@ export const intentIqIdSubmodule = {
     };
 
     // The user ID callback takes the eids array, not the { eids } wrapper; undefined keeps the id already served.
-    const getCachedEids = () => runtimeEids?.eids?.length ? runtimeEids.eids : undefined;
+    // firstPartyData is shared by all invocations, so an opt-out answered to an overlapping one counts here too.
+    const getCachedEids = () => {
+      if (firstPartyData?.isOptedOut) return [];
+      return runtimeEids?.eids?.length ? runtimeEids.eids : undefined;
+    };
 
     const resp = function (callback: (value: any) => void) {
       const callbacks = {
@@ -817,6 +823,11 @@ export const intentIqIdSubmodule = {
                 storeData(PARTNER_DATA_KEY, JSON.stringify(partnerData), allowedStorage, firstPartyData);
                 firePartnerCallback();
                 callback([]);
+                // Prebid ignores the callback of a getId a later one superseded, and that one may still serve the
+                // cached eids: run getId again so it sees the opt-out.
+                if (invocation !== getIdInvocation) {
+                  (getGlobal() as any).refreshUserIds?.({ submoduleNames: [MODULE_NAME] });
+                }
                 return;
               }
             }
