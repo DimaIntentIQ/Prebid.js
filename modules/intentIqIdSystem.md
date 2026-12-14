@@ -56,7 +56,7 @@ Please find below list of parameters that could be used in configuring Intent IQ
 | params. ABTestingConfigurationSource| Required | String | Determines how AB group will be defined. Possible values: `"IIQServer"` – group defined by IIQ server, `"percentage"` – generated group based on abPercentage, `"group"` – define group based on value provided by partner. | `IIQServer` |
 | params.abPercentage | Optional | Number | Percentage for A/B testing group. Default value is `95` | `95` |
 | params.group | Optional | String | Define group provided by partner, possible values: `"A"`, `"B"` | `"A"` |
-| params.region  | Required | String | Optional region identifier used to automatically build server endpoints. When specified, region-specific endpoints will be used. (`gdpr`,`emea`, `apac`) | `"gdpr"` |
+| params.region  | Required | String | Region identifier used to automatically build server endpoints. When specified, region-specific endpoints will be used. Mandatory for GDPR traffic (`gdpr`). Optional for other regions (`emea`, `apac`). | `"gdpr"` |
 | params.additionalParams | Optional | Array | This parameter allows sending additional custom key-value parameters with specific destination logic (sync, VR, winreport). Each custom parameter is defined as an object in the array. | `[ { parameterName: “abc”, parameterValue: 123, destination: [1,1,0] } ]` |
 | params.additionalParams [0].parameterName | Optional | String | Name of the custom parameter. This will be sent as a query parameter. | `"abc"` |
 | params.additionalParams [0].parameterValue | Optional | String / Number | Value to assign to the parameter. | `123` |
@@ -73,9 +73,6 @@ const configObject = {
    callback: (data) => { // Optional parameter
        console.log(data);
    }, // your logic here
-   groupChanged: (group) => { // Optional parameter
-       console.log("Group is", group);
-   },
    domainName: "currentDomain.com",
    gamObjectReference: window.googletag, // Optional parameter
    gamParameterName: "iiq_group_123456", // Optional parameter
@@ -101,4 +98,4 @@ pbjs.setConfig({
 
 ## Full Intent IQ modules integration
 
-Example can be found here: [link to file or url](https://pbmodule.documents.intentiq.com/)
+Example can be found here: [link to file or url](https://agent.intentiq.com/Prebid/setup.html)
