@@ -1,5 +1,5 @@
 import { registerBidder } from '../src/adapters/bidderFactory.js';
-import { parseSizesInput } from '../src/utils.js';
+import { parseSizesInput, getWindowTop } from '../src/utils.js';
 
 import { getAdUnitSizes } from '../libraries/sizeUtils/sizeUtils.js';
 
@@ -10,16 +10,15 @@ import { getAdUnitSizes } from '../libraries/sizeUtils/sizeUtils.js';
  * @typedef {import('../src/adapters/bidderFactory.js').ServerResponse} ServerResponse
  * @typedef {import('../src/adapters/bidderFactory.js').SyncOptions} SyncOptions
  * @typedef {import('../src/adapters/bidderFactory.js').UserSync} UserSync
+ * @typedef {import('./betweenBidAdapter.d.ts').BetweenBidParams} BetweenBidParams
  */
 
 const BIDDER_CODE = 'between';
-const GVLID = 724;
-const ENDPOINT = 'https://ads.betweendigital.com/adjson?t=prebid';
+const ENDPOINT = 'https://ads.btwnx.com/adjson?t=prebid';
 const CODE_TYPES = ['inpage', 'preroll', 'midroll', 'postroll'];
 
 export const spec = {
   code: BIDDER_CODE,
-  gvlid: GVLID,
   aliases: ['btw'],
   supportedMediaTypes: ['banner', 'video'],
   /**
@@ -51,7 +50,7 @@ export const spec = {
         jst: 'hb',
         ord: Math.random() * 10000000000000000,
         tz: getTz(),
-        fl: getFl(),
+        fl: 0,
         rr: getRr(),
         s: i.params && i.params.s,
         bidid: i.bidId,
@@ -175,11 +174,11 @@ export const spec = {
     syncs.push(
       {
         type: 'iframe',
-        url: 'https://ads.betweendigital.com/sspmatch-iframe'
+        url: 'https://ads.btwnx.com/sspmatch-iframe'
       },
       {
         type: 'image',
-        url: 'https://ads.betweendigital.com/sspmatch'
+        url: 'https://ads.btwnx.com/sspmatch'
       }
     );
     return syncs;
@@ -192,7 +191,7 @@ function getUsersIds({ userIdAsEids }) {
 
 function getRr() {
   try {
-    var td = top.document;
+    var td = getWindowTop().document;
     var rr = td.referrer;
   } catch (err) { return false; }
 
@@ -201,21 +200,6 @@ function getRr() {
   } else if (typeof rr !== 'undefined' && rr === '') {
     return 'direct';
   }
-}
-
-function getFl() {
-  if (navigator.plugins !== undefined && navigator.plugins !== null) {
-    if (navigator.plugins['Shockwave Flash'] !== undefined && navigator.plugins['Shockwave Flash'] !== null && typeof navigator.plugins['Shockwave Flash'] === 'object') {
-      var description = navigator.plugins['Shockwave Flash'].description;
-      if (description && !(navigator.mimeTypes !== undefined && navigator.mimeTypes['application/x-shockwave-flash'] && !navigator.mimeTypes['application/x-shockwave-flash'].enabledPlugin)) {
-        description = description.replace(/^.*\s+(\S+\s+\S+$)/, '$1').replace(/^(.*)\..*$/, '$1');
-
-        return parseInt(description, 10);
-      }
-    }
-  }
-
-  return 0;
 }
 
 function getTz() {
