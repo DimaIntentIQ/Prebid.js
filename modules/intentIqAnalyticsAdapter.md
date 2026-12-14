@@ -129,4 +129,4 @@ window.intentIqAnalyticsAdapter_[partner_id].reportExternalWin(reportData);
 
 ## Full Intent IQ modules integration
 
-Example can be found here: [link to file or url](https://agent.intentiq.com/Prebid/setup.html)
+Full example can be found also here: [link to file or url](https://agent.intentiq.com/Prebid/setup.html)

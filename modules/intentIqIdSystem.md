@@ -123,4 +123,4 @@ pbjs.setConfig({
 
 ## Full Intent IQ modules integration
 
-Example can be found here: [link to file or url](https://agent.intentiq.com/Prebid/setup.html)
+Full example can be found also here: [link to file or url](https://agent.intentiq.com/Prebid/setup.html)
