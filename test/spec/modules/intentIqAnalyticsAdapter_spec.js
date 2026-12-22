@@ -21,6 +21,7 @@ import {
   WITHOUT_IIQ,
   AB_CONFIG_SOURCE,
   GVLID,
+  ANALYTICS_ONLY_TERMINATION_CAUSE,
 } from "../../../libraries/intentIqConstants/intentIqConstants.js";
 import * as detectBrowserUtils from "../../../libraries/intentIqUtils/detectBrowserUtils.js";
 import { encryptData } from "../../../libraries/intentIqUtils/cryptionUtils.js";
@@ -1251,6 +1252,82 @@ describe("IntentIQ tests all", function () {
       expect(second.wsrvcll).to.equal(false);
       expect(second.rtt).to.equal(0);
       expect(second.eidt).to.equal(null);
+    });
+  });
+
+  describe('terminationCause and the ID module', function () {
+    let installedModules;
+
+    const getReportPayload = () => {
+      const report = server.requests.find(req => req.url.includes('/report'));
+      return JSON.parse(atob(JSON.parse(new URL(report.url).searchParams.get('payload'))[0]));
+    };
+    const setIdModuleInstalled = (installed) => {
+      const others = installedModules.filter(name => name !== 'intentIqIdSystem');
+      getGlobal().installedModules = installed ? [...others, 'intentIqIdSystem'] : others;
+    };
+    const setIdModuleConfigured = (configured) => {
+      getConfigStub = sinon.stub(config, 'getConfig').callThrough();
+      getConfigStub.withArgs('userSync.userIds').returns(configured ? [{ name: 'intentIqId' }] : []);
+    };
+
+    beforeEach(function () {
+      installedModules = getGlobal().installedModules;
+      delete window[identityName];
+    });
+
+    afterEach(function () {
+      getGlobal().installedModules = installedModules;
+    });
+
+    it('is 51 when the ID module is not installed', function () {
+      setIdModuleInstalled(false);
+      setIdModuleConfigured(false);
+      events.emit(EVENTS.BID_WON, getWonRequest());
+
+      expect(ANALYTICS_ONLY_TERMINATION_CAUSE).to.equal(51);
+      expect(getReportPayload().terminationCause).to.equal(51);
+    });
+
+    it('is 51 when intentIqId is configured but the module is not in the build', function () {
+      setIdModuleInstalled(false);
+      setIdModuleConfigured(true);
+      events.emit(EVENTS.BID_WON, getWonRequest());
+
+      expect(getReportPayload().terminationCause).to.equal(ANALYTICS_ONLY_TERMINATION_CAUSE);
+    });
+
+    it('is 51 when the ID module is installed but not configured', function () {
+      setIdModuleInstalled(true);
+      setIdModuleConfigured(false);
+      events.emit(EVENTS.BID_WON, getWonRequest());
+
+      expect(getReportPayload().terminationCause).to.equal(ANALYTICS_ONLY_TERMINATION_CAUSE);
+    });
+
+    it('stays -1 when the ID module is installed and configured but has not set its global yet', function () {
+      setIdModuleInstalled(true);
+      setIdModuleConfigured(true);
+      events.emit(EVENTS.BID_WON, getWonRequest());
+
+      expect(getReportPayload().terminationCause).to.equal(-1);
+    });
+
+    it('stays -1 when the global exists without firstPartyData', function () {
+      setIdModuleInstalled(false);
+      setIdModuleConfigured(false);
+      window[identityName] = { partnerData: {} };
+      events.emit(EVENTS.BID_WON, getWonRequest());
+
+      expect(getReportPayload().terminationCause).to.equal(-1);
+    });
+
+    it('comes from the ID module when its global is present', function () {
+      window[identityName] = utils.deepClone(defaultIdentityObject);
+      window[identityName].partnerData.terminationCause = 35;
+      events.emit(EVENTS.BID_WON, getWonRequest());
+
+      expect(getReportPayload().terminationCause).to.equal(35);
     });
   });
 
