@@ -15,6 +15,9 @@ export const HOURS_72 = HOURS_24 * 3;
 
 export const INVALID_ID = "INVALID_ID";
 
+// Reported by the analytics adapter when it runs without the intentIqId module.
+export const ANALYTICS_ONLY_TERMINATION_CAUSE = 51;
+
 export const SYNC_REFRESH_MILL = 3600000;
 export const META_DATA_CONSTANT = 256;
 

@@ -12,7 +12,8 @@ import {
   VERSION,
   PREBID,
   WITH_IIQ,
-  GVLID
+  GVLID,
+  ANALYTICS_ONLY_TERMINATION_CAUSE
 } from '../libraries/intentIqConstants/intentIqConstants.ts';
 import { reportingServerAddress, getIiqServerAddress } from '../libraries/intentIqUtils/intentIqConfig.ts';
 import { handleAdditionalParams } from '../libraries/intentIqUtils/handleAdditionalParams.ts';
@@ -547,7 +548,8 @@ function bidWon(args: any, isReportExternal?: boolean): boolean | void {
     const preparedPayload = preparePayload(args);
     if (!preparedPayload) return false;
     if (success === false) {
-      preparedPayload[PARAMS_NAMES.terminationCause] = -1;
+      const idModuleUsed = (window as any)[identityGlobalName as string] || isIdModuleConfigured();
+      preparedPayload[PARAMS_NAMES.terminationCause] = idModuleUsed ? -1 : ANALYTICS_ONLY_TERMINATION_CAUSE;
     }
     const { url, method, payload } = constructFullUrl(preparedPayload);
     if (method === 'POST') {
